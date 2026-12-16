@@ -10,7 +10,7 @@ const desc=[
 ["Set the quantities","For each included category, choose how many distinct entries to generate. Zero means this category contributes nothing. Random quantities run from zero to each maximum. Selecting Trigger adds a Reaction."],
 ["Choose the entries","Choose Manual to pick from the list or enter your own text. Random slots are filled when you continue."],
 ["Refine the components","Choose a detail for each applicable entry, roll it randomly, or keep your original choice. Custom entries accept an optional refinement."],
-["Your Magic Flux","Independent effects for the Forest District."]];
+["Today's forecast is...",""]];
 let banks=[],byName=new Map(),step=0,selected=new Set(),quantities=new Map(),slots=new Map(),resolved=new Map(),refineState=new Map(),results=[];
 const key=(name,i)=>JSON.stringify([name,i]);
 const chosen=()=>banks.filter(b=>selected.has(b.name));
