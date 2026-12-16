@@ -39,6 +39,19 @@ function refinements(category,raw){
  return {choices,note:note||"Select a specific value or explicit alternative from this entry."}
 }
 
+// Target facets replace the published phrases in the generator only.
+const targetOptions = {
+ Type:["Creature","Object","Magical effect","Location","Self","Any"],
+ Relationship:["Ally","Enemy"],
+ Willingness:["Willing","Unwilling"],
+ Quantity:["Up to 1d4","Any number","All","Self and 1d4 others"],
+ Restrictions:["Size","Possession","Bulk"]
+};
+const restrictionDetails = {
+ Size:["Tiny","Small","Medium","Large","Huge","Gargantuan"],
+ Possession:["Attended","Unattended","Held","Worn","Wielded"],
+ Bulk:["Light or less","Up to 1 Bulk","Up to 2 Bulk","Up to 5 Bulk","Up to 10 Bulk","Up to 80 Bulk"]
+};
 const exceptional = ["Cost","Domain","Requirements","Spell Type"];
 function consolidate(sets, chaos) {
  const raw = new Map(sets.flat().map(b=>[b.name,b.entries]));
@@ -85,7 +98,7 @@ function consolidate(sets, chaos) {
  add("Heightened",raw.get("Heighten pattern"));
  add("Multiplication Effect",entries(["Halved","Doubled"]));
  add("Range",raw.get("Range - Mode"),{distance:values("Range - Distance")});
- add("Rank");add("Targets");add("Traditions");
+ add("Rank");add("Targets",entries(Object.keys(targetOptions)),targetOptions);add("Traditions");
  add("Traits",[...traits.values()].sort((a,b)=>a.v.localeCompare(b.v)));
  add("Trigger");add("Cost");add("Domain");add("Requirements");add("Spell Type",raw.get("Spell type"));
  return banks;
