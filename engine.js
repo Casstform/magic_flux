@@ -5,7 +5,7 @@ function sample(items,n,rng=Math.random){const a=items.slice();for(let i=0;i<n;i
 
 function surprise(names,rng=Math.random){return sample(names,int(0,names.length,rng),rng)}
 
-function resolveSlots(entries,slots,rng=Math.random){const vals=new Map(entries.map(e=>[e.v,e]));const taken=new Set();for(const s of slots){if(s.mode==="manual"){if(!vals.has(s.value))throw new Error("Choose a listed entry for each manual slot.");if(taken.has(s.value))throw new Error("Manual slots must have distinct entries.");taken.add(s.value)}}const pool=entries.filter(e=>!taken.has(e.v));const random=sample(pool,slots.filter(s=>s.mode!=="manual").length,rng);let i=0;return slots.map(s=>s.mode==="manual"?vals.get(s.value):random[i++])}
+function resolveSlots(entries,slots,rng=Math.random){const vals=new Map(entries.map(e=>[e.v,e]));const taken=new Set();for(const s of slots){if(s.mode==="manual"){if(!s.value.trim())throw new Error("Choose or type an entry for each manual slot.");if(!vals.has(s.value))vals.set(s.value,{v:s.value,custom:true});if(taken.has(s.value))throw new Error("Manual slots must have distinct entries.");taken.add(s.value)}}const pool=entries.filter(e=>!taken.has(e.v));const random=sample(pool,slots.filter(s=>s.mode!=="manual").length,rng);let i=0;return slots.map(s=>s.mode==="manual"?vals.get(s.value):random[i++])}
 
 function clean(v){return String(v).replace(/\{\{[^{}]*?"([^"]+)"\s*\}\}/g,"$1").replace(/â/g,"’").replace(/â/g,"–").replace(/â/g,"—")}
 
@@ -37,4 +37,56 @@ function refinements(category,raw){
  choices=uniq(choices);
  if(choices.length<2)return {choices:[],note:/\b(?:varies|see text|see below|or more|or longer|conditional|up to|or)\b/i.test(v)?"No unambiguous bounded numeric choice was inferred; retain the printed entry and adjudicate if needed.":""};
  return {choices,note:note||"Select a specific value or explicit alternative from this entry."}
+}
+
+const exceptional = ["Cost","Domain","Requirements","Spell Type"];
+function consolidate(sets, chaos) {
+ const raw = new Map(sets.flat().map(b=>[b.name,b.entries]));
+ const values = name => raw.get(name).map(e=>clean(e.v));
+ const entries = list => list.map(v=>({v}));
+ const area = values("Area");
+ const shapes = {};
+ for(const shape of values("Area - Shape")){
+   const sizes = new Set();
+   for(const line of area){
+     const re = new RegExp("(\\d+)-(foot|feet|mile)(?:-radius| radius)? "+shape+"s?\\b","gi");
+     for(const [,n,u] of line.matchAll(re)) sizes.add(n+"-"+(u==="mile"?u:"foot")+" "+shape);
+   }
+   if(shape==="cylinder") {
+     sizes.clear();
+     for(const line of area.filter(v=>v.includes("cylinder"))){
+       const radius=line.match(/(\d+)-foot radius/),height=line.match(/(\d+)-foot[- ]tall/);
+       if(radius&&height)sizes.add(radius[1]+"-foot radius, "+height[1]+"-foot-tall cylinder");
+     }
+   }
+   if(shape==="cube"){sizes.add("10-foot cube");sizes.add("20-foot cube")}
+   if(shape==="burst")sizes.add("120-foot burst");
+   shapes[shape]=[...sizes].sort((a,b)=>parseInt(a)*(a.includes("mile")?5280:1)-parseInt(b)*(b.includes("mile")?5280:1));
+ }
+ shapes["other dimensions"]=area.filter(v=>!/(burst|cone|cube|cylinder|emanation|line|square|varies)/i.test(v));
+ const times=values("Duration - Time");
+ const cast=values("Cast - Published pattern").filter(v=>/ or | to /.test(v));
+ const traits=new Map();
+ for(const e of [...raw.get("Traits"),...raw.get("Spell traits")]){
+   const id=clean(e.v).trim().toLowerCase();
+   if(!traits.has(id)) traits.set(id,e);
+ }
+ const banks=[];
+ function add(name,items=raw.get(name),options={}){banks.push({name,entries:items,options})}
+ add("Area",entries(Object.keys(shapes)),shapes);
+ add("Cast",entries([...values("Cast"),...cast]));
+ add("Chaos Effect",entries(chaos));
+ add("Damage Type",raw.get("Damage type"));
+ add("Defense",raw.get("Defense - Type"),Object.fromEntries(["Fortitude","Reflex","Will"].map(v=>[v,["basic "+v,v]])));
+ add("Duration",entries(["Time-based","Sustained"]),{
+   "Time-based":times,
+   Sustained:["sustained",...times.filter(t=>values("Duration").some(v=>v.includes("sustain")&&v.includes("up to "+t))).map(t=>"sustained up to "+t)]
+ });
+ add("Heightened",raw.get("Heighten pattern"));
+ add("Multiplication Effect",entries(["Halved","Doubled"]));
+ add("Range",raw.get("Range - Mode"),{distance:values("Range - Distance")});
+ add("Rank");add("Targets");add("Traditions");
+ add("Traits",[...traits.values()].sort((a,b)=>a.v.localeCompare(b.v)));
+ add("Trigger");add("Cost");add("Domain");add("Requirements");add("Spell Type",raw.get("Spell type"));
+ return banks;
 }
